@@ -5,16 +5,19 @@
   const AVATARS = 'https://mvk.rodina-guard.com/api/avatars/vk/';
   const SOURCE = 'https://github.com/Codera-Development/rguard-notify';
   const KINDS = [['personal', 'Личные'], ['reply', 'Ответы мне'], ['all', '@all']];
+  const EVERYONE = /^[@*](all|все|everyone|online|онлайн|here|здесь)$/i;
   const ICONS = {
     github: '<path fill="currentColor" stroke="none" d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6.02 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3"/>',
-    bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 8h-17C3.5 16 6 15 6 9Z"/><path d="M10 20.5a2.3 2.3 0 0 0 4 0"/>',
-    muted: '<path d="M8.2 4.4A6 6 0 0 1 18 9c0 2.5.4 4.2 1 5.4M16.5 17h-13C3.5 16 6 15 6 9c0-.5 0-.9.1-1.3"/><path d="M10 20.5a2.3 2.3 0 0 0 4 0M3 3l18 18"/>',
-    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    sound: '<path d="M4 9.5v5h3.3l4.7 4v-13l-4.7 4H4Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.4a7.9 7.9 0 0 1 0 11.2"/>',
+    silent: '<path d="M4 9.5v5h3.3l4.7 4v-13l-4.7 4H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
+    move: '<path d="M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5"/>',
   };
   const VISIBLE = 3;
   const CARD = 360;
   const MARGIN = 24;
   const SNAP = 14;
+  const NAMED = 6;
+  const LEAVE = 320;
 
   let state = { view: 'signed_out', systems: [], settings: null };
   let opened = false;
@@ -23,6 +26,7 @@
   const waiting = [];
   const offset = { x: 0, y: 0 };
   const assets = {};
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   const host = document.createElement('div');
   const root = host.attachShadow({ mode: 'closed' });
@@ -46,7 +50,10 @@
     return holder.content.firstChild;
   }
 
-  const image = (className, src) => h('img', { className, src, alt: '', draggable: false });
+  const image = (className, src, onerror = (event) => event.target.removeAttribute('src')) =>
+    h('img', { className, src, alt: '', draggable: false, onerror });
+  const portrait = (id, name) => image('', `${AVATARS}${id}?l=${encodeURIComponent([...name][0] || '')}`);
+  const crest = (system) => (system.crest ? image('', system.crest, (event) => event.target.remove()) : null);
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
   function send(type, value) {
@@ -77,21 +84,16 @@
     if (opened) window.cef?.ToggleCursor(0, true, true);
   }
 
-  function message(item, meta) {
-    const letter = encodeURIComponent([...item.sender.name][0] || '');
-    return h('article', { className: 'message' },
-      h('div', { className: 'bitten person' },
-        image('', `${AVATARS}${item.sender.id}?l=${letter}`),
-        item.system.crest ? image('', item.system.crest) : null),
-      h('div', {},
-        h('div', { className: 'head' },
-          h('span', { className: 'name' }, item.sender.name),
-          h('span', { className: 'meta' }, meta)),
-        h('div', { className: 'text' }, item.parts.map((part) => (part.me ? h('b', {}, part.text) : part.text)))));
-  }
-
-  const card = (item) => h('div', { className: 'card' },
-    message(item, item.chat === 'main' ? `${item.system.name}, основная` : item.system.name));
+  const card = (item) => h('article', { className: 'card' },
+    h('div', { className: 'face' },
+      portrait(item.sender.id, item.sender.name),
+      crest(item.system)),
+    h('div', { className: 'body' },
+      h('div', { className: 'name' }, item.sender.name),
+      h('div', { className: 'text' }, item.parts.map((part) => {
+        if (!part.me) return part.text;
+        return h('b', EVERYONE.test(part.text.trim()) ? { className: 'everyone' } : {}, part.text);
+      }))));
 
   function choice(options, selected, choose) {
     const node = h('div', { className: 'choice', style: `--count:${options.length}` });
@@ -106,17 +108,23 @@
   }
 
   function server(system) {
-    const silent = state.settings.silent.includes(system.id);
-    return h('button', {
+    const lettered = state.systems.length <= NAMED || !system.crest;
+    const mark = () => {
+      const silent = state.settings.silent.includes(system.id);
+      node.setAttribute('aria-pressed', !silent);
+      node.title = silent ? `${system.name}: включить` : `${system.name}: выключить`;
+    };
+    const node = h('button', {
       className: 'server',
-      title: silent ? `${system.name}: включить` : `${system.name}: выключить`,
-      'aria-pressed': !silent,
-      onclick: (event) => {
+      onclick: () => {
         const others = state.settings.silent.filter((id) => id !== system.id);
+        const silent = others.length !== state.settings.silent.length;
         changeSettings({ silent: silent ? others : [...others, system.id] });
-        event.currentTarget.replaceWith(server(system));
+        mark();
       },
-    }, image('', system.crest || ''));
+    }, system.crest ? image('', system.crest) : null, lettered ? h('span', {}, system.name) : null);
+    mark();
+    return node;
   }
 
   function kindsTable() {
@@ -137,39 +145,51 @@
 
   function settingsView() {
     const { mode, volume } = state.settings;
-    const place = h('button', { className: 'button', disabled: mode === 'chat', onclick: startPlacing }, 'Выбрать');
-    return h('div', { className: 'settings' },
-      h('div', { className: 'row' }, 'Показывать', choice([['window', 'Окном'], ['chat', 'В чате']], mode, (value) => {
-        changeSettings({ mode: value });
-        place.disabled = value === 'chat';
-        clearToasts();
-        send('preview');
-      })),
-      h('div', { className: 'row' }, 'Место', place),
-      h('label', { className: 'row' }, 'Звук', h('input', {
+    const place = h('button', { className: 'button', disabled: mode === 'chat', onclick: startPlacing }, icon('move'), 'Место');
+    const sound = h('label', { className: volume > 0 ? 'sound' : 'sound zero', title: 'Громкость' },
+      icon('sound'), icon('silent'),
+      h('input', {
         type: 'range',
         className: 'volume',
         min: 0,
         max: 100,
         value: volume,
         style: `--value:${volume}%`,
-        oninput: (event) => event.target.style.setProperty('--value', `${event.target.value}%`),
+        oninput: (event) => {
+          event.target.style.setProperty('--value', `${event.target.value}%`);
+          sound.classList.toggle('zero', Number(event.target.value) === 0);
+        },
         onchange: (event) => {
           changeSettings({ volume: Number(event.target.value) });
           send('sound');
         },
-      })),
-      state.systems.length > 1 ? h('div', { className: 'row' }, 'Серверы', h('div', { className: 'servers' }, state.systems.map(server))) : null,
-      kindsTable(),
-      h('div', { className: state.online ? 'account' : 'account offline' },
-        h('span', {}, state.online ? state.profile?.name || '' : 'Нет связи'),
-        h('button', { className: 'button', onclick: () => send('signOut') }, 'Выйти')));
+      }));
+    return h('div', { className: 'settings' },
+      h('div', { className: 'line' }, choice([['window', 'Окном'], ['chat', 'В чате']], mode, (value) => {
+        changeSettings({ mode: value });
+        place.disabled = value === 'chat';
+        clearToasts();
+        send('preview');
+      }), place),
+      sound,
+      state.systems.length > 1
+        ? h('div', { className: state.systems.length > NAMED ? 'servers many' : 'servers' }, state.systems.map(server))
+        : null,
+      kindsTable());
+  }
+
+  function account() {
+    const name = state.profile?.name || '';
+    return h('footer', { className: state.online ? 'account' : 'account offline' },
+      state.online && state.profile ? portrait(state.profile.vkId || 0, name) : h('i'),
+      h('span', {}, state.online ? name : 'Нет связи'),
+      h('button', { className: 'button quiet', onclick: () => send('signOut') }, 'Выйти'));
   }
 
   const zoom = () => clamp(innerHeight / 1080, 0.8, 2.5);
 
   function dragWindow(event) {
-    if (event.target.closest('button')) return;
+    if (event.target.closest('button, input')) return;
     const scale = zoom();
     const start = { x: event.clientX / scale - offset.x, y: event.clientY / scale - offset.y };
     const limit = { x: innerWidth / scale / 2 - 120, y: innerHeight / scale / 2 - 60 };
@@ -189,41 +209,50 @@
     addEventListener('pointerup', stop);
   }
 
-  const round = (name, title, onclick) => h('button', { className: 'round', title, onclick }, icon(name));
-
   function bar(...content) {
     return h('header', { className: 'bar', onpointerdown: dragWindow },
-      content, round('close', 'Закрыть', () => setOpened(false)));
+      h('div', { className: 'face own' }, image('', assets.emblem)),
+      h('div', { className: 'brand' }, 'Notify'),
+      content,
+      h('button', { className: 'round', title: 'GitHub', onclick: () => window.cef?.Open(SOURCE, 1) }, icon('github')),
+      h('button', { className: 'key', title: 'Закрыть', onclick: () => setOpened(false) }, 'Esc'));
   }
 
   function signInView() {
+    const notice = state.notice ? h('p', { className: 'notice' }, state.notice) : null;
     if (state.view === 'pairing') {
       return h('div', { className: 'sign-in' },
-        h('div', {}, h('h1', {}, 'Сверьте код'), h('p', {}, 'Он такой же на странице в браузере')),
-        h('div', { className: 'code' }, state.code),
+        h('p', { className: 'text' }, 'Сверьте код с браузером'),
+        h('div', { className: 'code', role: 'img', 'aria-label': state.code || '' },
+          [...String(state.code || '')].map((char) => h('span', {}, char))),
+        notice,
         h('button', { className: 'button light large', onclick: () => window.cef?.Open(state.url, 1) }, 'Открыть браузер'));
     }
     return h('div', { className: 'sign-in' },
-      h('div', {},
-        h('h1', {}, 'Упоминания в игре'),
-        state.notice ? h('p', { className: 'notice' }, state.notice) : h('p', {}, 'Беседы модерации, не сворачивая Аризону')),
+      h('p', { className: 'text' }, h('b', {}, '@вы'), ', вас упомянули в беседе'),
+      notice,
       h('button', { className: 'button light large', disabled: state.view === 'starting', onclick: () => send('signIn') }, 'Войти через форум'));
   }
 
   function panel() {
-    const buttons = [image('', assets.emblem), round('github', 'GitHub', () => window.cef?.Open(SOURCE, 1))];
-    if (state.view !== 'connected') return [bar(...buttons), signInView()];
-    const { muted } = state.settings;
-    const toggleMuted = () => {
-      changeSettings({ muted: !muted });
-      render();
-    };
-    buttons.push(round(muted ? 'muted' : 'bell', muted ? 'Включить уведомления' : 'Выключить уведомления', toggleMuted));
-    return [bar(...buttons), settingsView()];
+    if (state.view !== 'connected') return [bar(), signInView()];
+    const power = h('input', {
+      type: 'checkbox',
+      className: 'switch',
+      title: 'Уведомления',
+      checked: !state.settings.muted,
+      onchange: (event) => {
+        changeSettings({ muted: !event.target.checked });
+        windowNode.classList.toggle('off', state.settings.muted);
+      },
+    });
+    return [bar(power), settingsView(), account()];
   }
 
   function render() {
-    windowNode.classList.toggle('compact', state.view !== 'connected');
+    const connected = state.view === 'connected';
+    windowNode.classList.toggle('compact', !connected);
+    windowNode.classList.toggle('off', connected && Boolean(state.settings?.muted));
     windowNode.replaceChildren(...panel());
     if (state.settings) putAt(toastsNode, state.settings.x, state.settings.y);
   }
@@ -250,22 +279,30 @@
   }
 
   function startPlacing() {
-    const node = card(sample());
+    const node = h('div', { className: 'ghost' }, card(sample()));
     const vertical = h('i', { className: 'guide vertical' });
     const horizontal = h('i', { className: 'guide horizontal' });
     const done = h('button', { className: 'button light', onclick: () => stopPlacing(true) }, 'Готово');
     const layer = h('div', { className: 'placing' }, vertical, horizontal, node, done);
     const place = { x: state.settings.x, y: state.settings.y };
+    const rule = { x: place.x === 0.5 ? '50%' : '', y: place.y === 0.5 ? '50%' : '' };
 
     const draw = () => {
       putAt(node, place.x, place.y);
-      vertical.classList.toggle('shown', place.x === 0.5);
-      horizontal.classList.toggle('shown', place.y === 0.5);
+      vertical.style.left = rule.x;
+      horizontal.style.top = rule.y;
+      vertical.classList.toggle('shown', Boolean(rule.x));
+      horizontal.classList.toggle('shown', Boolean(rule.y));
       done.classList.toggle('high', place.y > 0.7);
     };
     const snap = (value, size, total) =>
       [(total - size) / 2, MARGIN, total - size - MARGIN].find((point) => Math.abs(point - value) < SNAP)
         ?? clamp(value, 0, total - size);
+    const ruleAt = (value, size, total) => {
+      if (value === (total - size) / 2) return '50%';
+      if (value === MARGIN) return `${MARGIN}px`;
+      return value === total - size - MARGIN ? `calc(100% - ${MARGIN}px)` : '';
+    };
     const follow = (event) => {
       const scale = zoom();
       const width = innerWidth / scale;
@@ -277,6 +314,8 @@
       place.x = left / (width - CARD);
       if (top === middle) place.y = 0.5;
       else place.y = top > middle ? (top + size) / height : top / height;
+      rule.x = ruleAt(left, CARD, width);
+      rule.y = ruleAt(top, size, height);
       draw();
     };
 
@@ -284,9 +323,13 @@
       if (event.target === done) return;
       layer.setPointerCapture(event.pointerId);
       layer.addEventListener('pointermove', follow);
+      layer.classList.add('held');
       follow(event);
     });
-    layer.addEventListener('pointerup', () => layer.removeEventListener('pointermove', follow));
+    layer.addEventListener('pointerup', () => {
+      layer.removeEventListener('pointermove', follow);
+      layer.classList.remove('held');
+    });
 
     clearToasts();
     windowNode.classList.remove('open');
@@ -317,16 +360,26 @@
     setTimeout(() => {
       toast.remove();
       pump();
-    }, 220);
+    }, LEAVE);
+  }
+
+  function makeRoom(toast) {
+    if (!toastsNode.style.transform || calm.matches) return;
+    const shift = `0 ${toast.offsetHeight / 2}px`;
+    for (const other of toastsNode.children) {
+      if (other === toast) continue;
+      other.animate([{ translate: shift }, { translate: '0 0' }], { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    }
   }
 
   function pump() {
     if (placing) return;
     while (waiting.length && toastsNode.childElementCount < VISIBLE) {
-      const toast = h('div', { className: 'toast' }, card(waiting.shift()));
+      const toast = h('div', { className: 'toast' }, h('div', { className: 'slot' }, card(waiting.shift())));
       toast.addEventListener('animationend', (event) => { if (event.animationName === 'life') dismiss(toast); });
       toast.addEventListener('click', () => dismiss(toast));
       toastsNode.append(toast);
+      makeRoom(toast);
     }
   }
 
