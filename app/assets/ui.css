@@ -16,7 +16,6 @@
   --strong: #fff;
   --text: #d6d6d6;
   --muted: #9e9e9e;
-  --faint: #6e6e69;
   --warning: #ffc943;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -217,7 +216,6 @@ svg {
   display: flex;
   flex-direction: column;
   width: 400px;
-  height: 560px;
   overflow: hidden;
   border-radius: 28px;
   background: var(--panel);
@@ -230,7 +228,6 @@ svg {
 
 .window.compact {
   width: 340px;
-  height: auto;
 }
 
 .window.open {
@@ -264,14 +261,6 @@ svg {
   pointer-events: none;
 }
 
-.bar h1 {
-  margin-right: auto;
-  color: var(--strong);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-}
-
 .round {
   display: grid;
   flex: none;
@@ -290,84 +279,41 @@ svg {
 
 .servers {
   display: flex;
-  flex: none;
-  padding: 0 12px 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: end;
+  max-width: 260px;
 }
 
 .server {
-  display: grid;
-  flex: none;
-  gap: 10px;
-  justify-items: center;
-  width: 75px;
-  padding: 8px 2px;
-  border-radius: 16px;
-  font-size: 12px;
-  line-height: 16px;
-  transition: background 120ms, color 120ms;
+  width: 36px;
+  height: 36px;
+  padding: 4px;
+  border-radius: 10px;
+  transition: background 120ms;
 }
 
 .server:hover {
-  background: var(--raised);
+  background: var(--control);
 }
 
-.server span {
-  width: 100%;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.crest {
-  --size: 44px;
-  --badge: 20px;
-}
-
-.crest > :first-child {
+.server img {
+  display: block;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
   transition: opacity 120ms, filter 120ms;
 }
 
-.crest > svg {
-  padding: 2px;
-}
-
-.server[aria-pressed='false'] {
-  color: var(--faint);
-}
-
-.server[aria-pressed='false'] .crest > :first-child {
+.server[aria-pressed='false'] img {
   filter: grayscale(1);
-  opacity: 0.4;
-}
-
-.list {
-  flex: 1;
-  min-height: 0;
-  padding-bottom: 12px;
-  overflow-y: auto;
-}
-
-.list .message {
-  padding: 10px 20px;
-}
-
-.empty {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  padding-bottom: 40px;
-  color: var(--faint);
+  opacity: 0.35;
 }
 
 .settings {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  padding: 4px 20px 20px;
+  padding: 0 20px 20px;
 }
 
 .row {
@@ -375,15 +321,15 @@ svg {
   gap: 16px;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
+  min-height: 52px;
   color: var(--strong);
 }
 
 .choice {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: 196px;
+  grid-template-columns: repeat(var(--count), 1fr);
+  width: 220px;
   padding: 3px;
   border-radius: 18px;
   background: var(--field);
@@ -391,15 +337,14 @@ svg {
 
 .choice::before {
   position: absolute;
-  inset: 3px 50% 3px 3px;
+  inset-block: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--count));
   border-radius: 15px;
   background: var(--light);
   content: '';
+  translate: calc(100% * var(--index, 0));
   transition: translate 240ms var(--ease);
-}
-
-.choice.second::before {
-  translate: 100%;
 }
 
 .choice button {
@@ -461,7 +406,7 @@ svg {
 .volume {
   --value: 60%;
 
-  width: 196px;
+  width: 220px;
   height: 20px;
   appearance: none;
   background: linear-gradient(to right, var(--light) var(--value), var(--control) var(--value)) center / 100% 4px
@@ -550,7 +495,7 @@ svg {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: auto;
+  margin-top: 16px;
   color: var(--muted);
 }
 

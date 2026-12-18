@@ -7,14 +7,13 @@ local updater = require 'updater'
 
 local CONFIG_DIRECTORY = getWorkingDirectory() .. '\\config'
 local COMMANDS = { 'rg', 'rgn' }
-local CHATS = { staff = 'модерация', main = 'основная' }
 local CHECK_INTERVAL, CONFIRM_AFTER, UPDATE_INTERVAL = 5, 10, 30 * 60
 local WM_KEYDOWN, WM_KEYUP, VK_ESCAPE = 0x100, 0x101, 27
 local PLAY = 1
 
 local app = {}
-local ready, opened, swallowEscape, sound = false, false, false, nil
-local command
+local ready, opened, swallowEscape = false, false, false
+local command, sound
 local pending = {}
 
 local function assets()
@@ -29,10 +28,15 @@ local function playSound()
     setAudioStreamState(sound, PLAY)
 end
 
+local function playerNick()
+    local known, id = sampGetPlayerIdByCharHandle(PLAYER_PED)
+    local nick = known and sampGetPlayerNickname(id) or nil
+    return nick and #nick <= 24 and nick:match('^[%w_%.%$@%(%)%[%]=]+$') or nil
+end
+
 local function show(item)
     if store.settings.mode == 'chat' then
-        local place = item.system.name == '' and CHATS[item.chat] or item.system.name .. ', ' .. CHATS[item.chat]
-        chat.print(item.sender.name .. ' (' .. place .. '): ', item.parts)
+        chat.mention(item, playerNick())
     else
         cef.call('show', item)
     end
@@ -48,18 +52,12 @@ local function wanted(item)
     return not settings.muted and kinds and kinds[item.kind == 'online' and 'all' or item.kind]
 end
 
-local function playerNick()
-    local known, id = sampGetPlayerIdByCharHandle(PLAYER_PED)
-    local nick = known and sampGetPlayerNickname(id) or nil
-    return nick and #nick <= 24 and nick:match('^[%w_%.%$@%(%)%[%]=]+$') or nil
-end
-
 local function push()
     if not ready then return end
     cef.call('update', {
         view = session.state, online = session.online, notice = session.notice or '',
         code = session.code or '', url = session.url or '', profile = session.profile or { name = '' },
-        systems = session.systems, items = session.items, settings = store.settings,
+        systems = session.systems, settings = store.settings,
     })
 end
 
@@ -87,7 +85,8 @@ local pageMessages = {
         local profile = session.profile or { vkId = 0, name = '' }
         show {
             kind = 'personal', chat = 'staff', system = session.systems[1] or { name = '' },
-            sender = { id = profile.vkId, name = profile.name }, parts = { { text = 'уведомления будут здесь' } },
+            sender = { id = profile.vkId, name = profile.name },
+            parts = { { text = '@', me = true }, { text = ', уведомления будут здесь' } },
         }
     end,
 }
@@ -95,7 +94,7 @@ local pageMessages = {
 local function registerCommand()
     for _, name in ipairs(COMMANDS) do
         if not sampIsChatCommandDefined(name) and sampRegisterChatCommand(name, function()
-            if ready then cef.call('toggle') else chat.print('Интерфейс загружается', {}) end
+            if ready then cef.call('toggle') else chat.print 'Интерфейс загружается' end
         end) then
             return name
         end
@@ -151,7 +150,7 @@ function app.main()
     while not isSampAvailable() do wait(200) end
 
     command = registerCommand()
-    if command and command ~= COMMANDS[1] then chat.print('Окно открывается командой /' .. command, {}) end
+    if command and command ~= COMMANDS[1] then chat.print('Настройки открываются командой /' .. command) end
     session.start()
 
     local started, nextCheck, confirmed = os.clock(), 0, false

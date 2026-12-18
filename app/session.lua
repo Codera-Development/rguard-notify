@@ -3,9 +3,8 @@ local store = require 'store'
 
 local FEED_WAIT = 25
 local BACKOFF = { 2, 5, 15, 30, 60 }
-local KEEP = 30
 
-local session = { base = 'https://mvk.rodina-guard.com', state = 'signed_out', online = true, items = {}, systems = {} }
+local session = { base = 'https://mvk.rodina-guard.com', state = 'signed_out', online = true, systems = {} }
 
 local generation = 0
 
@@ -54,19 +53,10 @@ local function change(values)
     session.onChange()
 end
 
-local function remember(items)
-    for _, item in ipairs(items) do
-        local known = false
-        for _, other in ipairs(session.items) do known = known or other.id == item.id end
-        if not known then table.insert(session.items, 1, item) end
-    end
-    while #session.items > KEEP do table.remove(session.items) end
-end
-
 local function signOut(notice)
     begin()
     store.setKey(nil)
-    change { state = 'signed_out', notice = notice or '', items = {} }
+    change { state = 'signed_out', notice = notice or '' }
 end
 
 local function listen()
@@ -88,7 +78,6 @@ local function listen()
 
         if status == 200 then
             local items = data.items or {}
-            remember(items)
             if cursor then
                 for _, item in ipairs(items) do session.onMention(item) end
             end

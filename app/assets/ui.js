@@ -3,21 +3,20 @@
 
   const PREFIX = 'rgnotify|';
   const AVATARS = 'https://mvk.rodina-guard.com/api/avatars/vk/';
+  const SOURCE = 'https://github.com/Codera-Development/rguard-notify';
   const KINDS = [['personal', 'Личные'], ['reply', 'Ответы мне'], ['all', '@all']];
   const ICONS = {
-    settings: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
+    github: '<path fill="currentColor" stroke="none" d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6.02 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3"/>',
     bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 8h-17C3.5 16 6 15 6 9Z"/><path d="M10 20.5a2.3 2.3 0 0 0 4 0"/>',
     muted: '<path d="M8.2 4.4A6 6 0 0 1 18 9c0 2.5.4 4.2 1 5.4M16.5 17h-13C3.5 16 6 15 6 9c0-.5 0-.9.1-1.3"/><path d="M10 20.5a2.3 2.3 0 0 0 4 0M3 3l18 18"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
-    back: '<path d="m14.5 5-7 7 7 7"/>',
   };
   const VISIBLE = 3;
   const CARD = 360;
   const MARGIN = 24;
   const SNAP = 14;
 
-  let state = { view: 'signed_out', items: [], systems: [], settings: null };
-  let settingsShown = false;
+  let state = { view: 'signed_out', systems: [], settings: null };
   let opened = false;
   let cursorWasShown = false;
   let placing = null;
@@ -66,6 +65,7 @@
   async function setOpened(value) {
     if (opened === value) return;
     opened = value;
+    if (opened) render();
     windowNode.classList.toggle('open', opened);
     send('opened', opened);
     if (!opened) {
@@ -75,13 +75,6 @@
     }
     cursorWasShown = Boolean(await Promise.resolve(window.cef?.GetCursor?.()).catch(() => false));
     if (opened) window.cef?.ToggleCursor(0, true, true);
-  }
-
-  function time(at) {
-    const date = new Date(at * 1000);
-    const clock = date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-    if (date.toDateString() === new Date().toDateString()) return clock;
-    return `${date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '')}, ${clock}`;
   }
 
   function message(item, meta) {
@@ -101,9 +94,9 @@
     message(item, item.chat === 'main' ? `${item.system.name}, основная` : item.system.name));
 
   function choice(options, selected, choose) {
-    const node = h('div', { className: 'choice' });
+    const node = h('div', { className: 'choice', style: `--count:${options.length}` });
     const select = (value) => {
-      node.classList.toggle('second', value === options[1][0]);
+      node.style.setProperty('--index', options.findIndex(([option]) => option === value));
       node.childNodes.forEach((button, index) => button.setAttribute('aria-pressed', options[index][0] === value));
     };
     node.append(...options.map(([value, label]) =>
@@ -123,21 +116,7 @@
         changeSettings({ silent: silent ? others : [...others, system.id] });
         event.currentTarget.replaceWith(server(system));
       },
-    }, h('div', { className: 'bitten crest' }, image('', system.crest || ''), silent ? icon('muted') : null),
-    h('span', {}, system.name.replace(/ округ$/, '')));
-  }
-
-  function mentionsView() {
-    return [
-      state.systems.length > 1 ? h('div', { className: 'servers', onwheel: scrollSideways }, state.systems.map(server)) : null,
-      state.items.length
-        ? h('div', { className: 'list' }, state.items.map((item) => message(item, time(item.at))))
-        : h('div', { className: 'empty' }, 'Вас пока не упоминали'),
-    ];
-  }
-
-  function scrollSideways(event) {
-    event.currentTarget.scrollLeft += event.deltaY;
+    }, image('', system.crest || ''));
   }
 
   function kindsTable() {
@@ -180,6 +159,7 @@
           send('sound');
         },
       })),
+      state.systems.length > 1 ? h('div', { className: 'row' }, 'Серверы', h('div', { className: 'servers' }, state.systems.map(server))) : null,
       kindsTable(),
       h('div', { className: state.online ? 'account' : 'account offline' },
         h('span', {}, state.online ? state.profile?.name || '' : 'Нет связи'),
@@ -211,11 +191,6 @@
 
   const round = (name, title, onclick) => h('button', { className: 'round', title, onclick }, icon(name));
 
-  function show(settings) {
-    settingsShown = settings;
-    render();
-  }
-
   function bar(...content) {
     return h('header', { className: 'bar', onpointerdown: dragWindow },
       content, round('close', 'Закрыть', () => setOpened(false)));
@@ -236,27 +211,20 @@
   }
 
   function panel() {
-    const emblem = image('', assets.emblem);
-    if (state.view !== 'connected') return [bar(emblem), signInView()];
-    if (settingsShown) return [bar(round('back', 'Назад', () => show(false)), h('h1', {}, 'Настройки')), settingsView()];
+    const buttons = [image('', assets.emblem), round('github', 'GitHub', () => window.cef?.Open(SOURCE, 1))];
+    if (state.view !== 'connected') return [bar(...buttons), signInView()];
     const { muted } = state.settings;
     const toggleMuted = () => {
       changeSettings({ muted: !muted });
       render();
     };
-    return [
-      bar(emblem,
-        round(muted ? 'muted' : 'bell', muted ? 'Включить уведомления' : 'Выключить уведомления', toggleMuted),
-        round('settings', 'Настройки', () => show(true))),
-      ...mentionsView(),
-    ];
+    buttons.push(round(muted ? 'muted' : 'bell', muted ? 'Включить уведомления' : 'Выключить уведомления', toggleMuted));
+    return [bar(...buttons), settingsView()];
   }
 
   function render() {
-    const scroll = root.querySelector('.list')?.scrollTop || 0;
     windowNode.classList.toggle('compact', state.view !== 'connected');
-    windowNode.replaceChildren(...panel().filter(Boolean));
-    if (scroll && root.querySelector('.list')) root.querySelector('.list').scrollTop = scroll;
+    windowNode.replaceChildren(...panel());
     if (state.settings) putAt(toastsNode, state.settings.x, state.settings.y);
   }
 
@@ -383,10 +351,10 @@
       send('ready');
     },
     update(next) {
-      const { view, online } = state;
+      const shown = (value) => JSON.stringify([value.view, value.online, value.systems, value.profile]);
+      const before = shown(state);
       state = { ...state, ...next };
-      if (view !== 'connected') settingsShown = false;
-      const busy = placing || (opened && settingsShown && state.view === view && state.online === online);
+      const busy = placing || (opened && state.view === 'connected' && shown(state) === before);
       if (!busy) render();
     },
     show(item) {
