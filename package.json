@@ -1,0 +1,10 @@
+{
+  "name": "rguard-notify",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "release": "node scripts/build.mjs && node --env-file=.env scripts/publish.mjs"
+  }
+}
