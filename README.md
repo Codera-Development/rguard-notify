@@ -2,17 +2,18 @@
 
 VK mentions from Rodina Guard moderation chats, shown inside Arizona RP.
 
+Developed by [Codera Studio](https://codera-studio.dev).
+
 ![Mention list and in-game notifications](docs/panel.png)
 
 ## Features
 
 | Feature | Description |
 |---|---|
-| Notifications | A card over the game or a line in the game chat |
+| Notifications | A card over the game or a line in the game chat, with the player's name highlighted |
 | Mention types | Personal mentions, replies and `@all`, set separately for staff and main chats |
 | Servers | Server crest on every message, and each server can be muted |
 | Placement | The card can be dragged to any point on the screen |
-| History | Mentions from the last 24 hours |
 | Updates | Installed automatically and verified by signature |
 
 ## Requirements
@@ -26,7 +27,7 @@ SAMPFUNCS is supplied by the launcher. No other libraries are needed.
 ## Installation
 
 1. Install MoonLoader into `bin\arizona` in the launcher folder. Keep the `bass.dll` supplied with the game.
-2. Download `rg-notify.zip` from [Releases](https://github.com/mityakuss/rguard-notify/releases/latest) or the [MVK panel](https://mvk.rodina-guard.com/game).
+2. Download `rg-notify.zip` from [Releases](https://github.com/Codera-Development/rguard-notify/releases/latest) or the [MVK panel](https://mvk.rodina-guard.com/game).
 3. Extract it into `bin\arizona`.
 4. Turn off "Автоочистка" in the launcher settings. It removes third-party files.
 
@@ -36,12 +37,12 @@ bin/arizona/
     rg-notify.lua
     rg-notify/
       state.json
-      1.0.0/
+      1.1.0/
 ```
 
 ## Usage
 
-Enter `/rg` in the game and sign in through the forum. Sign-in is required once.
+Enter `/rg` in the game and sign in through the forum. Sign-in is required once. The same command opens the settings.
 
 If another script already uses `/rg`, the command is `/rgn`.
 
@@ -74,4 +75,6 @@ The command requires the signing key at `~/.ssh/rg-notify-signing.pem` and a `.e
 
 ## License
 
-© Rodina Guard. The Inter font is distributed under the [SIL Open Font License](app/assets/Inter-LICENSE.txt).
+[MIT](LICENSE) © 2026 [Codera Studio](https://codera-studio.dev)
+
+The Inter font is distributed under the [SIL Open Font License](app/assets/Inter-LICENSE.txt). The Rodina Guard emblem belongs to Rodina Guard.

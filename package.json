@@ -1,7 +1,9 @@
 {
   "name": "rguard-notify",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
+  "license": "MIT",
+  "author": "Codera Studio (https://codera-studio.dev)",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
