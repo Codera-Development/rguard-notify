@@ -2,8 +2,6 @@
 
 VK mentions from Rodina Guard moderation chats, shown inside Arizona RP.
 
-![Notifications in the game](docs/panel.png)
-
 - Shown as a card over the game or as a line in the game chat
 - Personal mentions, replies and `@all` are set separately for staff and main chats
 - Any server can be muted
@@ -17,8 +15,6 @@ VK mentions from Rodina Guard moderation chats, shown inside Arizona RP.
 4. Enter `/rg` in the game and sign in through the forum.
 
 Sign-in works for moderators in the [MVK panel](https://mvk.rodina-guard.com/game). If `/rg` is taken by another script, use `/rgn`.
-
-<img src="docs/settings.png" width="420" alt="Settings">
 
 ## Security
 
