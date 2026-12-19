@@ -23,7 +23,7 @@
   --shade-face: 0 8px 20px rgb(0 0 0 / 0.28);
   --rim: 2px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --move: cubic-bezier(0.65, 0, 0.35, 1);
+  --spring: linear(0, 0.07, 0.223, 0.398, 0.562, 0.699, 0.806, 0.884, 0.938, 0.973, 0.993, 1.005, 1.01, 1.011, 1.01, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1.001, 1);
 }
 
 * {
@@ -207,47 +207,80 @@ svg {
 
 .toasts {
   position: absolute;
-  display: flex;
-  flex-direction: column;
   width: 360px;
 }
 
-.toasts.up {
-  flex-direction: column-reverse;
-}
-
 .toast {
-  display: grid;
-  grid-template: 1fr / minmax(0, 1fr);
-  padding-bottom: 8px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
   cursor: pointer;
   pointer-events: auto;
-  animation: life 8s linear;
-  transition: grid-template-rows 240ms var(--move) 60ms, padding 240ms var(--move) 60ms;
-}
-
-.toast.leaving {
-  grid-template-rows: 0fr;
-  padding-block: 0;
-  pointer-events: none;
+  transform: translateY(var(--y, 0)) scale(var(--scale, 1));
+  transform-origin: calc(50% + 12px) 100%;
+  transition: transform 620ms var(--spring), height 620ms var(--spring), opacity 200ms;
 }
 
 .toasts.up .toast {
-  padding: 8px 0 0;
+  top: auto;
+  bottom: 0;
+  transform-origin: calc(50% + 12px) 0;
 }
 
-.toasts:hover .toast {
+.toast::after {
+  position: absolute;
+  inset: -8px 0;
+  z-index: -1;
+  content: '';
+}
+
+.toast.front {
+  animation: life var(--life) linear;
+}
+
+.toasts.spread .toast.front {
   animation-play-state: paused;
 }
 
+.toast.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .slot {
-  min-width: 0;
-  min-height: 0;
+  position: relative;
+  height: 100%;
 }
 
 .toast .card {
-  animation: enter 380ms var(--ease) backwards;
+  height: 100%;
+  animation: enter 620ms var(--spring) backwards;
   transition: opacity 140ms, scale 140ms;
+}
+
+.toast .body,
+.toast .face,
+.more {
+  transition: opacity 200ms;
+}
+
+.toast.behind .body,
+.toast.behind .face,
+.toast.behind .more {
+  opacity: 0;
+}
+
+.toast .card::before,
+.toast .card::after {
+  transition: background 300ms;
+}
+
+.toast.behind .card {
+  --card: color-mix(in srgb, #171717, #fff calc(var(--depth) * 7%));
+  --edge: color-mix(in srgb, #2f2f2f, #fff calc(var(--depth) * 9%));
+
+  overflow: hidden;
 }
 
 .toast .face > :first-child {
@@ -264,9 +297,33 @@ svg {
   scale: 0.98;
 }
 
-.toast.leaving .card {
+.toast.leaving {
+  z-index: 0;
+  pointer-events: none;
+}
+
+.toast.leaving .card,
+.toast.leaving .more {
   opacity: 0;
-  scale: 0.96;
+}
+
+.toast.leaving .card {
+  scale: 0.94;
+}
+
+.more {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-feature-settings: 'tnum';
+  pointer-events: none;
+}
+
+.toast.counted .name {
+  padding-right: 32px;
 }
 
 .window {
@@ -906,6 +963,10 @@ svg {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: opacity 200ms;
+  }
+
   .toast .card,
   .toast .face > :first-child,
   .toast .face > :nth-child(2) {

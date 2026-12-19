@@ -12,21 +12,29 @@
     silent: '<path d="M4 9.5v5h3.3l4.7 4v-13l-4.7 4H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
     move: '<path d="M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5"/>',
   };
-  const VISIBLE = 3;
   const CARD = 360;
   const MARGIN = 24;
   const SNAP = 14;
   const NAMED = 6;
-  const LEAVE = 320;
+  const LEAVE = 240;
+  const DEPTH = 3;
+  const PEEK = 9;
+  const GAP = 8;
+  const KEEP = 12;
+  const LIFE = 8000;
+  const LIFE_IN_STACK = 4000;
+  const READ = 2500;
 
   let state = { view: 'signed_out', systems: [], settings: null };
   let opened = false;
   let cursorWasShown = false;
   let placing = null;
+  let spread = false;
+  let folding = 0;
   const waiting = [];
+  const stack = [];
   const offset = { x: 0, y: 0 };
   const assets = {};
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   const host = document.createElement('div');
   const root = host.attachShadow({ mode: 'closed' });
@@ -254,7 +262,9 @@
     windowNode.classList.toggle('compact', !connected);
     windowNode.classList.toggle('off', connected && Boolean(state.settings?.muted));
     windowNode.replaceChildren(...panel());
-    if (state.settings) putAt(toastsNode, state.settings.x, state.settings.y);
+    if (!state.settings) return;
+    putAt(toastsNode, state.settings.x, state.settings.y);
+    arrange();
   }
 
   function putAt(node, x, y) {
@@ -351,41 +361,122 @@
 
   function clearToasts() {
     waiting.length = 0;
+    stack.length = 0;
     toastsNode.replaceChildren();
   }
 
-  function dismiss(toast) {
-    if (toast.classList.contains('leaving')) return;
-    toast.classList.add('leaving');
-    setTimeout(() => {
-      toast.remove();
-      pump();
-    }, LEAVE);
+  function leave(entry) {
+    stack.splice(stack.indexOf(entry), 1);
+    entry.node.classList.remove('front');
+    entry.node.classList.add('leaving');
+    setTimeout(() => entry.node.remove(), LEAVE);
   }
 
-  function makeRoom(toast) {
-    if (!toastsNode.style.transform || calm.matches) return;
-    const shift = `0 ${toast.offsetHeight / 2}px`;
-    for (const other of toastsNode.children) {
-      if (other === toast) continue;
-      other.animate([{ translate: shift }, { translate: '0 0' }], { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  function dismiss(entry) {
+    if (!stack.includes(entry)) return;
+    leave(entry);
+    arrange();
+  }
+
+  function expire(entry) {
+    entry.seen = true;
+    stack.filter((other) => other.seen).forEach(leave);
+    arrange();
+  }
+
+  function unfold() {
+    clearTimeout(folding);
+    if (spread) return;
+    spread = performance.now();
+    arrange();
+  }
+
+  function fold() {
+    clearTimeout(folding);
+    folding = setTimeout(() => {
+      if (performance.now() - spread > READ) stack.forEach((entry) => { entry.seen = true; });
+      spread = false;
+      arrange();
+    }, 160);
+  }
+
+  function room() {
+    const { y } = state.settings;
+    const height = innerHeight / zoom();
+    if (y === 0.5) return height - MARGIN * 2;
+    return (y > 0.5 ? y : 1 - y) * height - MARGIN;
+  }
+
+  function lead(entry) {
+    for (const other of stack) {
+      if (other === entry || !other.since) continue;
+      other.seen ||= performance.now() - other.since > READ;
+      other.since = 0;
+      other.node.classList.remove('front');
     }
+    if (entry.since) return;
+    entry.since = performance.now();
+    const unread = stack.some((other) => other !== entry && !other.seen);
+    entry.node.style.setProperty('--life', `${unread ? LIFE_IN_STACK : LIFE}ms`);
+    entry.node.classList.add('front');
+  }
+
+  function arrange() {
+    const [front] = stack;
+    toastsNode.classList.toggle('spread', Boolean(spread));
+    if (!front) {
+      spread = false;
+      return;
+    }
+    const direction = state.settings.y > 0.5 ? -1 : 1;
+    const limit = room();
+    let offset = 0;
+    const places = stack.map((entry, index) => {
+      if (!spread) return { y: Math.min(index, DEPTH - 1) * PEEK, shown: index < DEPTH };
+      const place = { y: offset, shown: index === 0 || offset + entry.height <= limit };
+      if (place.shown) offset += entry.height + GAP;
+      return place;
+    });
+    const shown = places.filter((place) => place.shown).length;
+    const total = spread ? offset - GAP : front.height + (shown - 1) * PEEK;
+    const start = state.settings.y === 0.5 ? -total / 2 : 0;
+
+    stack.forEach(({ node, height, more }, index) => {
+      const { y, shown: visible } = places[index];
+      const behind = !spread && index > 0;
+      const rest = spread ? stack.length - shown : stack.length - 1;
+      node.classList.toggle('behind', behind);
+      node.classList.toggle('hidden', !visible);
+      node.classList.toggle('counted', index === 0 && rest > 0);
+      node.style.zIndex = stack.length - index;
+      node.style.height = `${behind ? front.height : height}px`;
+      node.style.setProperty('--y', `${start + direction * y}px`);
+      node.style.setProperty('--depth', behind ? Math.min(index, DEPTH - 1) : 0);
+      node.style.setProperty('--scale', behind ? 1 - Math.min(index, DEPTH - 1) * 0.05 : 1);
+      more.textContent = index === 0 && rest > 0 ? `+${rest}` : '';
+    });
+    lead(front);
   }
 
   function pump() {
     if (placing) return;
-    while (waiting.length && toastsNode.childElementCount < VISIBLE) {
-      const toast = h('div', { className: 'toast' }, h('div', { className: 'slot' }, card(waiting.shift())));
-      toast.addEventListener('animationend', (event) => { if (event.animationName === 'life') dismiss(toast); });
-      toast.addEventListener('click', () => dismiss(toast));
-      toastsNode.append(toast);
-      makeRoom(toast);
+    while (waiting.length) {
+      const more = h('span', { className: 'more' });
+      const node = h('div', { className: 'toast' }, h('div', { className: 'slot' }, card(waiting.shift()), more));
+      const entry = { node, more, height: 0, seen: false, since: 0 };
+      node.addEventListener('animationend', (event) => { if (event.animationName === 'life') expire(entry); });
+      node.addEventListener('click', () => dismiss(entry));
+      stack.unshift(entry);
+      toastsNode.append(node);
+      entry.height = node.offsetHeight;
+      stack.slice(KEEP).forEach(leave);
+      arrange();
     }
   }
 
   const resize = () => stage.style.setProperty('--zoom', zoom());
   const windowNode = h('div', { className: 'window', role: 'dialog' });
-  const toastsNode = h('div', { className: 'toasts', role: 'status' });
+  const toastsNode = h('div', { className: 'toasts', role: 'status', onpointerenter: unfold, onpointerleave: fold });
   const stage = h('div', { className: 'stage' }, toastsNode, windowNode);
   root.append(stage);
   addEventListener('resize', resize);
