@@ -7,6 +7,7 @@ local crypt32 = ffi.load('crypt32')
 local PACKET, RUN_SCRIPT, PAGE_MESSAGE = 220, 17, 18
 local PREFIX = 'rgnotify|'
 local CHUNK = 30000
+local LENGTH_SIZES = { 2, 4 }
 local BASE64 = 0x40000001
 
 local cef = { onMessage = function() end }
@@ -95,17 +96,26 @@ function cef.check()
     emulate('window.rgNotify||!document.body||window.cef.SendMessage(\'' .. PREFIX .. '{"type":"missing"}\',0)')
 end
 
+local function pageText(body)
+    for _, size in ipairs(LENGTH_SIZES) do
+        if body:sub(size + 1, size + #PREFIX) == PREFIX then
+            local low, high = body:byte(1, 2)
+            return body:sub(size + 1, size + low + high * 256)
+        end
+    end
+end
+
 function cef.intercept(id, bs)
     if id ~= PACKET then return end
     raknetBitStreamResetReadPointer(bs)
     raknetBitStreamIgnoreBits(bs, 8)
     local text
     if raknetBitStreamReadInt8(bs) == PAGE_MESSAGE then
-        local length = raknetBitStreamReadInt16(bs) % 65536
-        text = length >= #PREFIX and raknetBitStreamReadString(bs, length) or nil
+        local rest = math.floor(raknetBitStreamGetNumberOfUnreadBits(bs) / 8)
+        if rest >= #PREFIX then text = pageText(raknetBitStreamReadString(bs, rest)) end
     end
     raknetBitStreamResetReadPointer(bs)
-    if not text or text:sub(1, #PREFIX) ~= PREFIX then return end
+    if not text then return end
     local ok, message = pcall(decodeJson, text:sub(#PREFIX + 1))
     if ok and type(message) == 'table' then cef.onMessage(message.type, message.value) end
     return false
