@@ -10,10 +10,12 @@ local COMMANDS = { 'rg', 'rgn' }
 local CHECK_INTERVAL, CONFIRM_AFTER, UPDATE_INTERVAL = 5, 10, 30 * 60
 local WM_KEYDOWN, WM_KEYUP, VK_ESCAPE = 0x100, 0x101, 27
 local PLAY = 1
+local SOUND_INTERVAL = 1.5
 
 local app = {}
 local ready, opened, swallowEscape = false, false, false
 local command, sound
+local soundedAt = -SOUND_INTERVAL
 local pending = {}
 
 local function assets()
@@ -40,6 +42,8 @@ local function show(item)
     else
         cef.call('show', item)
     end
+    if os.clock() - soundedAt < SOUND_INTERVAL then return end
+    soundedAt = os.clock()
     playSound()
 end
 
